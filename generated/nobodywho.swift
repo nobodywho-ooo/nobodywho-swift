@@ -541,7 +541,11 @@ fileprivate struct FfiConverterString: FfiConverter {
             return String()
         }
         let bytes = UnsafeBufferPointer<UInt8>(start: value.data!, count: Int(value.len))
-        return String(bytes: bytes, encoding: String.Encoding.utf8)!
+        // Use Swift's native UTF-8 decoder; `String(bytes:encoding:.utf8)` goes
+        // through Foundation's NSString and silently strips a leading U+FEFF BOM.
+        // Invalid UTF-8 substitutes U+FFFD instead of trapping (unreachable
+        // given Rust's `String` invariant).
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     public static func lower(_ value: String) -> RustBuffer {
@@ -557,7 +561,8 @@ fileprivate struct FfiConverterString: FfiConverter {
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> String {
         let len: Int32 = try readInt(&buf)
-        return String(bytes: try readBytes(&buf, count: Int(len)), encoding: String.Encoding.utf8)!
+        // See `lift` above for why we avoid Foundation's NSString-backed decoder here.
+        return String(decoding: try readBytes(&buf, count: Int(len)), as: UTF8.self)
     }
 
     public static func write(_ value: String, into buf: inout [UInt8]) {
@@ -788,6 +793,11 @@ public convenience init(model: RustModel, systemPrompt: String?, contextSize: UI
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustchat(handle, $0) }
     }
 
@@ -1310,6 +1320,11 @@ public convenience init(model: RustModel, contextSize: UInt32?) {
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustcrossencoder(handle, $0) }
     }
 
@@ -1408,6 +1423,160 @@ public func FfiConverterTypeRustCrossEncoder_lower(_ value: RustCrossEncoder) ->
 
 
 
+public protocol RustDecisionProtocol: AnyObject, Sendable {
+    
+    /**
+     * Run one or more decisions over a state.
+     *
+     * `state_json` is a JSON-encoded string or JSON value (text, JSON object, ...).
+     * `questions_json` is a JSON object mapping question names to
+     * `{"type": "choice" | "score" | "noul", "instructions": ..., "criteria": ...}`.
+     * Returns the `DecisionResponse` as a JSON string.
+     */
+    func decide(stateJson: String, questionsJson: String) async throws  -> String
+    
+}
+open class RustDecision: RustDecisionProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nobodywho_uniffi_fn_clone_rustdecision(self.handle, $0) }
+    }
+    /**
+     * Create a new decision handle for typed, non-generative decisions with a
+     * Laya decision model. `n_ctx` is the context window (default 1024).
+     */
+public convenience init(model: RustModel, nCtx: UInt32?)throws  {
+    let handle =
+        try rustCallWithError(FfiConverterTypeNobodyWhoError_lift) {
+    uniffi_nobodywho_uniffi_fn_constructor_rustdecision_new(
+        FfiConverterTypeRustModel_lower(model),
+        FfiConverterOptionUInt32.lower(nCtx),$0
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustdecision(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Run one or more decisions over a state.
+     *
+     * `state_json` is a JSON-encoded string or JSON value (text, JSON object, ...).
+     * `questions_json` is a JSON object mapping question names to
+     * `{"type": "choice" | "score" | "noul", "instructions": ..., "criteria": ...}`.
+     * Returns the `DecisionResponse` as a JSON string.
+     */
+open func decide(stateJson: String, questionsJson: String)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_method_rustdecision_decide(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(stateJson),FfiConverterString.lower(questionsJson)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRustDecision: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = RustDecision
+
+    public static func lift(_ handle: UInt64) throws -> RustDecision {
+        return RustDecision(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: RustDecision) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RustDecision {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: RustDecision, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRustDecision_lift(_ handle: UInt64) throws -> RustDecision {
+    return try FfiConverterTypeRustDecision.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRustDecision_lower(_ value: RustDecision) -> UInt64 {
+    return FfiConverterTypeRustDecision.lower(value)
+}
+
+
+
+
+
+
 public protocol RustEncoderProtocol: AnyObject, Sendable {
     
     /**
@@ -1475,6 +1644,11 @@ public convenience init(model: RustModel, contextSize: UInt32?) {
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustencoder(handle, $0) }
     }
 
@@ -1620,6 +1794,11 @@ open class RustModel: RustModelProtocol, @unchecked Sendable {
     // No primary constructor declared for this class.
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustmodel(handle, $0) }
     }
 
@@ -1775,6 +1954,11 @@ public convenience init(source: String, language: String?, quantization: String?
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustspeechtotext(handle, $0) }
     }
 
@@ -1919,6 +2103,11 @@ open class RustSpeechToTextStream: RustSpeechToTextStreamProtocol, @unchecked Se
     // No primary constructor declared for this class.
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustspeechtotextstream(handle, $0) }
     }
 
@@ -2091,6 +2280,11 @@ public convenience init(source: String, architecture: String?, voice: String?, l
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rusttexttospeech(handle, $0) }
     }
 
@@ -2234,6 +2428,11 @@ open class RustTokenStream: RustTokenStreamProtocol, @unchecked Sendable {
     // No primary constructor declared for this class.
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rusttokenstream(handle, $0) }
     }
 
@@ -2404,6 +2603,11 @@ public convenience init(name: String, description: String, parameters: [ToolPara
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rusttool(handle, $0) }
     }
 
@@ -2626,6 +2830,11 @@ public convenience init(source: String?, sampleRate: UInt32, threshold: Float?, 
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustvoiceactivitydetection(handle, $0) }
     }
 
@@ -2900,6 +3109,11 @@ public convenience init() {
 }
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_samplerbuilder(handle, $0) }
     }
 
@@ -3278,6 +3492,11 @@ open class SamplerConfig: SamplerConfigProtocol, @unchecked Sendable {
     // No primary constructor declared for this class.
 
     deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_samplerconfig(handle, $0) }
     }
 
@@ -3369,6 +3588,8 @@ public struct CachedModel: Equatable, Hashable {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3419,6 +3640,8 @@ public struct ChatStats: Equatable, Hashable {
         self.contextSize = contextSize
         self.contextUsed = contextUsed
     }
+
+    
 
     
 }
@@ -3505,6 +3728,8 @@ public struct ContextShiftOptions: Equatable, Hashable {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3584,6 +3809,8 @@ public struct MtpConfig: Equatable, Hashable {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3656,6 +3883,8 @@ public struct Options {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3713,6 +3942,8 @@ public struct PendingToolCall: Equatable, Hashable {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3763,6 +3994,8 @@ public struct ToolCall: Equatable, Hashable {
         self.name = name
         self.argumentsJson = argumentsJson
     }
+
+    
 
     
 }
@@ -3823,6 +4056,8 @@ public struct ToolParameter: Equatable, Hashable {
     }
 
     
+
+    
 }
 
 #if compiler(>=6)
@@ -3878,6 +4113,8 @@ public enum ContentPart: Equatable, Hashable {
     )
     case audio(path: String
     )
+
+
 
 
 
@@ -3961,6 +4198,8 @@ public enum Message: Equatable, Hashable {
     )
     case tool(name: String, content: MessageContent
     )
+
+
 
 
 
@@ -4059,6 +4298,8 @@ public enum MessageContent: Equatable, Hashable {
 
 
 
+
+
 }
 
 #if compiler(>=6)
@@ -4132,6 +4373,8 @@ public enum NobodyWhoError: Swift.Error, Equatable, Hashable, Foundation.Localiz
     
     
     case Error(message: String)
+    
+
     
 
     
@@ -4219,6 +4462,8 @@ public enum ShiftTarget: Equatable, Hashable {
 
 
 
+
+
 }
 
 #if compiler(>=6)
@@ -4292,6 +4537,8 @@ public enum VoiceActivityDetectionEvent: Equatable, Hashable {
     case speechStarted
     case speechEnded
     case silence
+
+
 
 
 
@@ -4384,9 +4631,8 @@ fileprivate struct UniffiCallbackInterfaceRustDownloadProgressCallback {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceRustDownloadProgressCallback] = [UniffiVTableCallbackInterfaceRustDownloadProgressCallback(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceRustDownloadProgressCallback = UniffiVTableCallbackInterfaceRustDownloadProgressCallback(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterCallbackInterfaceRustDownloadProgressCallback.handleMap.remove(handle: uniffiHandle)
@@ -4427,11 +4673,23 @@ fileprivate struct UniffiCallbackInterfaceRustDownloadProgressCallback {
                 writeReturn: writeReturn
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceRustDownloadProgressCallback> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceRustDownloadProgressCallback>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitRustDownloadProgressCallback() {
-    uniffi_nobodywho_uniffi_fn_init_callback_vtable_rustdownloadprogresscallback(UniffiCallbackInterfaceRustDownloadProgressCallback.vtable)
+    uniffi_nobodywho_uniffi_fn_init_callback_vtable_rustdownloadprogresscallback(UniffiCallbackInterfaceRustDownloadProgressCallback.vtablePtr)
 }
 
 // FfiConverter protocol for callback interfaces
@@ -4516,9 +4774,8 @@ fileprivate struct UniffiCallbackInterfaceRustToolCallback {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceRustToolCallback] = [UniffiVTableCallbackInterfaceRustToolCallback(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceRustToolCallback = UniffiVTableCallbackInterfaceRustToolCallback(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterCallbackInterfaceRustToolCallback.handleMap.remove(handle: uniffiHandle)
@@ -4557,11 +4814,23 @@ fileprivate struct UniffiCallbackInterfaceRustToolCallback {
                 writeReturn: writeReturn
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceRustToolCallback> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceRustToolCallback>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitRustToolCallback() {
-    uniffi_nobodywho_uniffi_fn_init_callback_vtable_rusttoolcallback(UniffiCallbackInterfaceRustToolCallback.vtable)
+    uniffi_nobodywho_uniffi_fn_init_callback_vtable_rusttoolcallback(UniffiCallbackInterfaceRustToolCallback.vtablePtr)
 }
 
 // FfiConverter protocol for callback interfaces
@@ -5440,10 +5709,6 @@ public func getCachedModels()throws  -> [CachedModel]  {
  * loaded once. Whether MTP is
  * actually used is a per-chat decision — pass it through
  * `Chat`-level config on the wrapping binding.
- *
- * This is a free function instead of an async constructor because
- * uniffi-bindgen-react-native generates invalid JS (`async static` instead
- * of `static async`) for async constructors.
  */
 public func loadModel(modelPath: String, useGpu: Bool, projectionModelPath: String?, draftModelPath: String?, onDownloadProgress: RustDownloadProgressCallback?)async throws  -> RustModel  {
     return
@@ -5643,7 +5908,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nobodywho_uniffi_checksum_func_get_cached_models() != 12002) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_func_load_model() != 8315) {
+    if (uniffi_nobodywho_uniffi_checksum_func_load_model() != 30733) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_func_load_speech_to_text() != 3224) {
@@ -5752,6 +6017,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_method_rustcrossencoder_rank_and_sort_json() != 24587) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nobodywho_uniffi_checksum_method_rustdecision_decide() != 31270) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_method_rustencoder_encode() != 52601) {
@@ -5875,6 +6143,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_constructor_rustcrossencoder_new() != 9022) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nobodywho_uniffi_checksum_constructor_rustdecision_new() != 3605) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_constructor_rustencoder_new() != 27902) {

@@ -23,8 +23,8 @@ let package = Package(
         .binaryTarget(
             name: "NobodyWhoNative",
             // During development, use a local path:
-            url: "https://github.com/nobodywho-ooo/nobodywho/releases/download/nobodywho-swift-v5.1.0/NobodyWhoNative.xcframework.zip",
-            checksum: "404c1382e623e1702426812ade9a219d63490b6eb7b9a9a252bdb41b66b4ed64"
+            url: "https://github.com/nobodywho-ooo/nobodywho/releases/download/nobodywho-swift-v6.0.0/NobodyWhoNative.xcframework.zip",
+            checksum: "1eb8b41e22cee5adff3acbd380d1b01716de787f17897392b7d4a5de7ba9de4e"
             // For releases, CI patches this to:
             // url: "https://github.com/nobodywho-ooo/nobodywho/releases/download/nobodywho-swift-v<VERSION>/NobodyWhoNative.xcframework.zip",
             // checksum: "<SHA256>"
