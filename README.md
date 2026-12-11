@@ -15,7 +15,7 @@ Add NobodyWho to your project using Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/nobodywho-ooo/nobodywho-swift.git", from: "6.0.0"),
+    .package(url: "https://github.com/nobodywho-ooo/nobodywho-swift.git", from: "7.0.0"),
 ]
 ```
 
@@ -43,7 +43,7 @@ let chat = try await Chat.fromPath(
 )
 
 // Stream tokens as they are generated
-for await token in chat.ask("What is the capital of Denmark?") {
+for try await token in try await chat.ask("What is the capital of Denmark?") {
     print(token, terminator: "")
 }
 

@@ -598,7 +598,7 @@ public protocol RustChatProtocol: AnyObject, Sendable {
     /**
      * Send a message and get a token stream for the response.
      */
-    func ask(message: String)  -> RustTokenStream
+    func ask(message: String) async throws  -> RustTokenStream
     
     /**
      * Send a JSON-encoded prompt and get a token stream.
@@ -606,7 +606,7 @@ public protocol RustChatProtocol: AnyObject, Sendable {
      * `json` must be a valid JSON string. The wrapper layer is responsible for
      * serializing native objects (dicts, arrays, etc.) to JSON before calling this.
      */
-    func askWithJsonPrompt(json: String) throws  -> RustTokenStream
+    func askWithJsonPrompt(json: String) async throws  -> RustTokenStream
     
     /**
      * Send a multimodal prompt (text + images/audio) and get a token stream.
@@ -614,7 +614,7 @@ public protocol RustChatProtocol: AnyObject, Sendable {
      * `parts` is an ordered list of `ContentPart` items.
      * Image and audio parts should contain a local file-system path.
      */
-    func askWithPrompt(parts: [ContentPart])  -> RustTokenStream
+    func askWithPrompt(parts: [ContentPart]) async throws  -> RustTokenStream
     
     /**
      * Answer a full list of messages and get a token stream, replacing the chat
@@ -628,7 +628,7 @@ public protocol RustChatProtocol: AnyObject, Sendable {
      *
      * `options` follows the same rule for the chat's other settings.
      */
-    func complete(messages: [Message], options: Options) throws  -> RustTokenStream
+    func complete(messages: [Message], options: Options) async throws  -> RustTokenStream
     
     /**
      * Get the current chat history as a list of messages.
@@ -807,13 +807,21 @@ public convenience init(model: RustModel, systemPrompt: String?, contextSize: UI
     /**
      * Send a message and get a token stream for the response.
      */
-open func ask(message: String) -> RustTokenStream  {
-    return try!  FfiConverterTypeRustTokenStream_lift(try! rustCall() {
-    uniffi_nobodywho_uniffi_fn_method_rustchat_ask(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(message),$0
-    )
-})
+open func ask(message: String)async throws  -> RustTokenStream  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_method_rustchat_ask(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(message)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustTokenStream_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
 }
     
     /**
@@ -822,13 +830,21 @@ open func ask(message: String) -> RustTokenStream  {
      * `json` must be a valid JSON string. The wrapper layer is responsible for
      * serializing native objects (dicts, arrays, etc.) to JSON before calling this.
      */
-open func askWithJsonPrompt(json: String)throws  -> RustTokenStream  {
-    return try  FfiConverterTypeRustTokenStream_lift(try rustCallWithError(FfiConverterTypeNobodyWhoError_lift) {
-    uniffi_nobodywho_uniffi_fn_method_rustchat_ask_with_json_prompt(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(json),$0
-    )
-})
+open func askWithJsonPrompt(json: String)async throws  -> RustTokenStream  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_method_rustchat_ask_with_json_prompt(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(json)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustTokenStream_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
 }
     
     /**
@@ -837,13 +853,21 @@ open func askWithJsonPrompt(json: String)throws  -> RustTokenStream  {
      * `parts` is an ordered list of `ContentPart` items.
      * Image and audio parts should contain a local file-system path.
      */
-open func askWithPrompt(parts: [ContentPart]) -> RustTokenStream  {
-    return try!  FfiConverterTypeRustTokenStream_lift(try! rustCall() {
-    uniffi_nobodywho_uniffi_fn_method_rustchat_ask_with_prompt(
-            self.uniffiCloneHandle(),
-        FfiConverterSequenceTypeContentPart.lower(parts),$0
-    )
-})
+open func askWithPrompt(parts: [ContentPart])async throws  -> RustTokenStream  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_method_rustchat_ask_with_prompt(
+                    self.uniffiCloneHandle(),
+                    FfiConverterSequenceTypeContentPart.lower(parts)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustTokenStream_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
 }
     
     /**
@@ -858,14 +882,21 @@ open func askWithPrompt(parts: [ContentPart]) -> RustTokenStream  {
      *
      * `options` follows the same rule for the chat's other settings.
      */
-open func complete(messages: [Message], options: Options)throws  -> RustTokenStream  {
-    return try  FfiConverterTypeRustTokenStream_lift(try rustCallWithError(FfiConverterTypeNobodyWhoError_lift) {
-    uniffi_nobodywho_uniffi_fn_method_rustchat_complete(
-            self.uniffiCloneHandle(),
-        FfiConverterSequenceTypeMessage.lower(messages),
-        FfiConverterTypeOptions_lower(options),$0
-    )
-})
+open func complete(messages: [Message], options: Options)async throws  -> RustTokenStream  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_method_rustchat_complete(
+                    self.uniffiCloneHandle(),
+                    FfiConverterSequenceTypeMessage.lower(messages),FfiConverterTypeOptions_lower(options)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustTokenStream_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
 }
     
     /**
@@ -1305,19 +1336,7 @@ open class RustCrossEncoder: RustCrossEncoderProtocol, @unchecked Sendable {
     public func uniffiCloneHandle() -> UInt64 {
         return try! rustCall { uniffi_nobodywho_uniffi_fn_clone_rustcrossencoder(self.handle, $0) }
     }
-    /**
-     * Create a new cross-encoder for ranking documents by relevance.
-     */
-public convenience init(model: RustModel, contextSize: UInt32?) {
-    let handle =
-        try! rustCall() {
-    uniffi_nobodywho_uniffi_fn_constructor_rustcrossencoder_new(
-        FfiConverterTypeRustModel_lower(model),
-        FfiConverterOptionUInt32.lower(contextSize),$0
-    )
-}
-    self.init(unsafeFromHandle: handle)
-}
+    // No primary constructor declared for this class.
 
     deinit {
         if handle == 0 {
@@ -1328,6 +1347,24 @@ public convenience init(model: RustModel, contextSize: UInt32?) {
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustcrossencoder(handle, $0) }
     }
 
+    
+    /**
+     * Create a new cross-encoder for ranking documents by relevance.
+     */
+public static func create(model: RustModel, contextSize: UInt32?)async throws  -> RustCrossEncoder  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_constructor_rustcrossencoder_create(FfiConverterTypeRustModel_lower(model),FfiConverterOptionUInt32.lower(contextSize)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustCrossEncoder_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
+}
     
 
     
@@ -1629,19 +1666,7 @@ open class RustEncoder: RustEncoderProtocol, @unchecked Sendable {
     public func uniffiCloneHandle() -> UInt64 {
         return try! rustCall { uniffi_nobodywho_uniffi_fn_clone_rustencoder(self.handle, $0) }
     }
-    /**
-     * Create a new encoder for generating text embeddings.
-     */
-public convenience init(model: RustModel, contextSize: UInt32?) {
-    let handle =
-        try! rustCall() {
-    uniffi_nobodywho_uniffi_fn_constructor_rustencoder_new(
-        FfiConverterTypeRustModel_lower(model),
-        FfiConverterOptionUInt32.lower(contextSize),$0
-    )
-}
-    self.init(unsafeFromHandle: handle)
-}
+    // No primary constructor declared for this class.
 
     deinit {
         if handle == 0 {
@@ -1652,6 +1677,24 @@ public convenience init(model: RustModel, contextSize: UInt32?) {
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rustencoder(handle, $0) }
     }
 
+    
+    /**
+     * Create a new encoder for generating text embeddings.
+     */
+public static func create(model: RustModel, contextSize: UInt32?)async throws  -> RustEncoder  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_constructor_rustencoder_create(FfiConverterTypeRustModel_lower(model),FfiConverterOptionUInt32.lower(contextSize)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustEncoder_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
+}
     
 
     
@@ -2259,21 +2302,11 @@ open class RustTextToSpeech: RustTextToSpeechProtocol, @unchecked Sendable {
     /**
      * Create a TextToSpeech synthesizer.
      */
-public convenience init(source: String, architecture: String?, voice: String?, language: String?, speed: Float?, steps: UInt32?, silenceDuration: Float?, precision: String?, temperature: Float?, huggingfaceToken: String?, device: String?)throws  {
+public convenience init(options: TextToSpeechOptions)throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeNobodyWhoError_lift) {
     uniffi_nobodywho_uniffi_fn_constructor_rusttexttospeech_new(
-        FfiConverterString.lower(source),
-        FfiConverterOptionString.lower(architecture),
-        FfiConverterOptionString.lower(voice),
-        FfiConverterOptionString.lower(language),
-        FfiConverterOptionFloat.lower(speed),
-        FfiConverterOptionUInt32.lower(steps),
-        FfiConverterOptionFloat.lower(silenceDuration),
-        FfiConverterOptionString.lower(precision),
-        FfiConverterOptionFloat.lower(temperature),
-        FfiConverterOptionString.lower(huggingfaceToken),
-        FfiConverterOptionString.lower(device),$0
+        FfiConverterTypeTextToSpeechOptions_lower(options),$0
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -2288,6 +2321,24 @@ public convenience init(source: String, architecture: String?, voice: String?, l
         try! rustCall { uniffi_nobodywho_uniffi_fn_free_rusttexttospeech(handle, $0) }
     }
 
+    
+    /**
+     * Create a TextToSpeech synthesizer.
+     */
+public static func load(options: TextToSpeechOptions)async throws  -> RustTextToSpeech  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_nobodywho_uniffi_fn_constructor_rusttexttospeech_load(FfiConverterTypeTextToSpeechOptions_lower(options)
+                )
+            },
+            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
+            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
+            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
+            liftFunc: FfiConverterTypeRustTextToSpeech_lift,
+            errorHandler: FfiConverterTypeNobodyWhoError_lift
+        )
+}
     
 
     
@@ -3981,6 +4032,99 @@ public func FfiConverterTypePendingToolCall_lift(_ buf: RustBuffer) throws -> Pe
 #endif
 public func FfiConverterTypePendingToolCall_lower(_ value: PendingToolCall) -> RustBuffer {
     return FfiConverterTypePendingToolCall.lower(value)
+}
+
+
+/**
+ * Creation options for `TextToSpeech`.
+ */
+public struct TextToSpeechOptions: Equatable, Hashable {
+    public var source: String
+    public var architecture: String?
+    public var voice: String?
+    public var language: String?
+    public var speed: Float?
+    public var steps: UInt32?
+    public var silenceDuration: Float?
+    public var precision: String?
+    public var temperature: Float?
+    public var huggingfaceToken: String?
+    public var device: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(source: String, architecture: String?, voice: String?, language: String?, speed: Float?, steps: UInt32?, silenceDuration: Float?, precision: String?, temperature: Float?, huggingfaceToken: String?, device: String?) {
+        self.source = source
+        self.architecture = architecture
+        self.voice = voice
+        self.language = language
+        self.speed = speed
+        self.steps = steps
+        self.silenceDuration = silenceDuration
+        self.precision = precision
+        self.temperature = temperature
+        self.huggingfaceToken = huggingfaceToken
+        self.device = device
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TextToSpeechOptions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTextToSpeechOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TextToSpeechOptions {
+        return
+            try TextToSpeechOptions(
+                source: FfiConverterString.read(from: &buf), 
+                architecture: FfiConverterOptionString.read(from: &buf), 
+                voice: FfiConverterOptionString.read(from: &buf), 
+                language: FfiConverterOptionString.read(from: &buf), 
+                speed: FfiConverterOptionFloat.read(from: &buf), 
+                steps: FfiConverterOptionUInt32.read(from: &buf), 
+                silenceDuration: FfiConverterOptionFloat.read(from: &buf), 
+                precision: FfiConverterOptionString.read(from: &buf), 
+                temperature: FfiConverterOptionFloat.read(from: &buf), 
+                huggingfaceToken: FfiConverterOptionString.read(from: &buf), 
+                device: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TextToSpeechOptions, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.source, into: &buf)
+        FfiConverterOptionString.write(value.architecture, into: &buf)
+        FfiConverterOptionString.write(value.voice, into: &buf)
+        FfiConverterOptionString.write(value.language, into: &buf)
+        FfiConverterOptionFloat.write(value.speed, into: &buf)
+        FfiConverterOptionUInt32.write(value.steps, into: &buf)
+        FfiConverterOptionFloat.write(value.silenceDuration, into: &buf)
+        FfiConverterOptionString.write(value.precision, into: &buf)
+        FfiConverterOptionFloat.write(value.temperature, into: &buf)
+        FfiConverterOptionString.write(value.huggingfaceToken, into: &buf)
+        FfiConverterOptionString.write(value.device, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTextToSpeechOptions_lift(_ buf: RustBuffer) throws -> TextToSpeechOptions {
+    return try FfiConverterTypeTextToSpeechOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTextToSpeechOptions_lower(_ value: TextToSpeechOptions) -> RustBuffer {
+    return FfiConverterTypeTextToSpeechOptions.lower(value)
 }
 
 
@@ -5747,23 +5891,6 @@ public func loadSpeechToText(source: String, language: String?, quantization: St
         )
 }
 /**
- * Create a TextToSpeech synthesizer.
- */
-public func loadTextToSpeech(source: String, architecture: String?, voice: String?, language: String?, speed: Float?, steps: UInt32?, silenceDuration: Float?, precision: String?, temperature: Float?, huggingfaceToken: String?, device: String?)async throws  -> RustTextToSpeech  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_nobodywho_uniffi_fn_func_load_text_to_speech(FfiConverterString.lower(source),FfiConverterOptionString.lower(architecture),FfiConverterOptionString.lower(voice),FfiConverterOptionString.lower(language),FfiConverterOptionFloat.lower(speed),FfiConverterOptionUInt32.lower(steps),FfiConverterOptionFloat.lower(silenceDuration),FfiConverterOptionString.lower(precision),FfiConverterOptionFloat.lower(temperature),FfiConverterOptionString.lower(huggingfaceToken),FfiConverterOptionString.lower(device)
-                )
-            },
-            pollFunc: ffi_nobodywho_uniffi_rust_future_poll_u64,
-            completeFunc: ffi_nobodywho_uniffi_rust_future_complete_u64,
-            freeFunc: ffi_nobodywho_uniffi_rust_future_free_u64,
-            liftFunc: FfiConverterTypeRustTextToSpeech_lift,
-            errorHandler: FfiConverterTypeNobodyWhoError_lift
-        )
-}
-/**
  * Create a voice activity detector. `source` is a HuggingFace repo
  * (`hf://owner/repo`) or local directory for the Silero VAD ONNX model;
  * `None` uses the default (`hf://onnx-community/silero-vad`). `sample_rate`
@@ -5914,9 +6041,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nobodywho_uniffi_checksum_func_load_speech_to_text() != 3224) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_func_load_text_to_speech() != 45176) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_nobodywho_uniffi_checksum_func_load_voice_activity_detection() != 42331) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5950,16 +6074,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nobodywho_uniffi_checksum_func_sampler_preset_top_p() != 22588) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask() != 53575) {
+    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask() != 37876) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask_with_json_prompt() != 63877) {
+    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask_with_json_prompt() != 47029) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask_with_prompt() != 46807) {
+    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_ask_with_prompt() != 53402) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_complete() != 24327) {
+    if (uniffi_nobodywho_uniffi_checksum_method_rustchat_complete() != 51900) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_method_rustchat_get_chat_history() != 12722) {
@@ -6142,19 +6266,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nobodywho_uniffi_checksum_constructor_rustchat_new() != 4810) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_constructor_rustcrossencoder_new() != 9022) {
+    if (uniffi_nobodywho_uniffi_checksum_constructor_rustcrossencoder_create() != 59679) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_constructor_rustdecision_new() != 3605) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_constructor_rustencoder_new() != 27902) {
+    if (uniffi_nobodywho_uniffi_checksum_constructor_rustencoder_create() != 13139) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_constructor_rustspeechtotext_new() != 9249) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nobodywho_uniffi_checksum_constructor_rusttexttospeech_new() != 55766) {
+    if (uniffi_nobodywho_uniffi_checksum_constructor_rusttexttospeech_load() != 59952) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nobodywho_uniffi_checksum_constructor_rusttexttospeech_new() != 10019) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nobodywho_uniffi_checksum_constructor_rusttool_new() != 9431) {
